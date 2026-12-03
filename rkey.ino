@@ -13,18 +13,23 @@
 //     extra that grows on late edges and decays at the start of each over
 //   - edges are emitted by a Timer1 compare ISR (4 µs resolution), so nothing
 //     in loop() (LCD, CI-V, SPI to W5500, blocking keyer waits) adds jitter
+//   - CTRL sends a paddle mark's KEY-UP together with its KEY-DOWN (the keyer
+//     knows the length when the mark starts), so a drop-out cannot stretch a
+//     mark: only the following gap waits for the next KEY-DOWN
 //   - a late KEY-DOWN shifts the rest of the over (gap absorbs it, mark length
-//     preserved); a late KEY-UP is applied immediately (counted)
+//     preserved); a late KEY-UP (straight key, older CTRL) is applied
+//     immediately (counted)
 //   - clock drift CTRL vs. RIG (both crystals, typ. < 100 ppm; up to 0.5 % handled) is slewed
 //     out at most 1.5 ms per mark start, i.e. always inside a gap
 //
 // Safety
 //   - nothing is keyed unless: RkeyEnable, key set, CW/CWR mode, no interlock,
 //     no low-power tune running
-//   - key-down with no packet for RkeyLinkTimeoutMs, or longer than
-//     RkeyMaxDownMs -> abort + mute. Checked in the Timer1 ISR too (every
-//     50 ms while the key is down), so a blocked main loop (e.g. a DHCP renew
-//     in Ethernet.maintain()) can never leave the transmitter keyed
+//   - key-down with no packet for RkeyLinkTimeoutMs and no KEY-UP queued, or
+//     longer than RkeyMaxDownMs -> abort + mute (a queued KEY-UP ends the mark
+//     on time; no new mark starts on a dead link). Checked in the Timer1 ISR too
+//     (every 50 ms while the key is down), so a blocked main loop (e.g. a DHCP
+//     renew in Ethernet.maintain()) can never leave the transmitter keyed
 //   - edge gap larger than the redundancy (lost edges) -> abort + mute
 //   - after an abort the stream stays muted until CTRL reports idle, so a
 //     stale/partial over is never transmitted
@@ -169,7 +174,9 @@ ISR(TIMER1_COMPA_vect) {
     rk_pl_push_locked(now, d ? 1 : 0);
     rkQTail = (rkQTail + 1) & (RK_Q - 1);
   }
-  if (rkOutDown && (!linkOk || (now - rkDownSinceUs) > rkWdMaxDownUs)) rk_wd_trip_locked(now);
+  // while the key is down a non-empty queue starts with its KEY-UP: let it end the mark
+  bool upQueued = rkQHead != rkQTail;
+  if (rkOutDown && ((!linkOk && !upQueued) || (now - rkDownSinceUs) > rkWdMaxDownUs)) rk_wd_trip_locked(now);
   rk_arm_locked(now);
 }
 
@@ -503,7 +510,7 @@ static void rk_service() {
   }
 
   // Watchdogs
-  if (outDown && (millis() - rkLastPktMs) > RkeyLinkTimeoutMs) { rk_abort_internal(F("link")); rkMuted = true; return; }
+  if (outDown && !qbusy && (millis() - rkLastPktMs) > RkeyLinkTimeoutMs) { rk_abort_internal(F("link")); rkMuted = true; return; }
   if (outDown && (micros() - downSince) > (uint32_t)RkeyMaxDownMs * 1000UL) { rk_abort_internal(F("max down")); rkMuted = true; return; }
 
   if (pend) {

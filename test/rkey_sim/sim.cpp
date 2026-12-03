@@ -28,12 +28,16 @@ int main(int argc,char**argv){
   for(g_now_us=1000000; g_now_us< (uint64_t)tEnd; g_now_us+=25){
     double now=(double)g_now_us;
     // sender
-    bool newEdge=false; while(nextE<E.size() && E[nextE].t<=now){ lastEdge=E[nextE].t; nextE++; newEdge=true; }
+    // PRE (default 1): like Paddle2IP, a mark's key-up goes out with its key-down
+    static bool pre=!getenv("PRE")||atoi(getenv("PRE"));
+    bool newEdge=false; while(nextE<E.size() && E[nextE].t<=now){ lastEdge=E[nextE].t; nextE++; newEdge=true;
+      if(pre && E[nextE-1].down && nextE<E.size()) nextE++; }
     double hb = (now-lastEdge<2e6)?20000:100000;
     if(newEdge || now-lastSend>=hb){
       lastSend=now; nonce=g_lastStatusNonce;  // learned from status (simplified: instant)
       std::vector<uint32_t> ev; int first=(int)nextE;
-      while(first>0 && (int)nextE-first<RKEY_MAX_EV && now-E[first-1].t<500000) first--;
+      // last 500 ms, future key-ups, and a key-down whose mark still runs
+      while(first>0 && (int)nextE-first<RKEY_MAX_EV && (now-E[first-1].t<500000 || (E[first-1].down && (first==(int)nextE || E[first].t>now)))) first--;
       for(int i=first;i<(int)nextE;i++){ uint32_t ts=sclk(E[i].t); ts=(ts&~1u)|(E[i].down?1:0); ev.push_back(ts);}
       RkeyKeyHdr h{RKEY_MAGIC,RKEY_VER,RKEY_T_KEY,0,sess,(uint8_t)wpm,(uint8_t)ev.size(),++seq,sclk(now),nonce,(uint16_t)first,0};
       std::vector<uint8_t> b(sizeof h+4*ev.size()+8); memcpy(b.data(),&h,sizeof h); if(!ev.empty()) memcpy(b.data()+sizeof h,ev.data(),4*ev.size());
