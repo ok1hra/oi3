@@ -1,5 +1,5 @@
 
-const char* REV = "20261204";
+const char* REV = "20261204b";
 
 // $ ./build.sh
 // git commit -am "...
