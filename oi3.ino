@@ -460,6 +460,7 @@ void ethernet_setup() {
   lcd.clear();
   lcd.setCursor(0, 0);
   lcd.print(F("Net-ID: "));
+  if (NET_ID < 0x10) lcd.print('0');
   lcd.print(NET_ID, HEX);
   lcd.setCursor(0, 1);
   lcd.print(F("Eth: waiting..."));
@@ -2371,6 +2372,7 @@ void lptune_net_loop() {
 //                    local-trx (TrxNet /wl-host, rpi_status.ino). Uses row 1 too,
 //                    but keyer TX text takes it over and returns it 2 s after TX.
 //                    Skipped while browsing until the Pi has been heard from.
+// Menu item 27:      read-only TrxNet NET_ID in hex (set in oi3.cfg).
 // Auto-repeat: 700 ms hold → 3 Hz. Active only in PINNED (WPM ±) and EDITING
 // (value dec/inc). BROWSING navigation is edge-only — one menu step per press.
 // Tones: only on BROWSING↔EDITING transition (low→high entering, high→low
@@ -2387,7 +2389,7 @@ void lptune_net_loop() {
 // (see KEYER block) — saved by lcd_edit_save().
 #include <EEPROM.h>
 
-const uint8_t LCD_MENU_ITEM_COUNT = 27;
+const uint8_t LCD_MENU_ITEM_COUNT = 28;
 const uint8_t LCD_RKEY_ITEM       = 25;   // remote CW key: CONN/DISC + trace on row 1
 const uint8_t LCD_RPI_ITEM        = 26;   // WIFILT Pi state, both rows (rpi_status.ino)
 const uint8_t LCD_VALUE_WIDTH     = 12;
@@ -2641,6 +2643,14 @@ static void lcd_format_value(uint8_t idx, char* out, uint8_t state) {
     case 26:  // RPI: WiFi / dBm / SSID / lock (read-only); row 1 in lcd_rpi_row1()
 #ifdef FEATURE_NET
       rpi_format_row0(raw);
+#else
+      strcpy(raw, "no net");
+#endif
+      break;
+    case 27:  // TrxNet NET_ID, hex as in oi3.cfg (read-only); 0x00 = TrxNet disabled
+#ifdef FEATURE_NET
+      if (NET_ID == 0x00) strcpy(raw, "Net-ID off");
+      else snprintf(raw, sizeof(raw), "Net-ID %02X", NET_ID);
 #else
       strcpy(raw, "no net");
 #endif

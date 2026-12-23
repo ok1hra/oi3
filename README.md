@@ -220,7 +220,7 @@ AFSK from the PC, etc.) without ever lying about the rig's real state.
 
 ## Menu items
 
-27 items, indexed 0..26. Items 0..6, 23, 25 and 26 are read-only status; 7 is
+28 items, indexed 0..27. Items 0..6, 23 and 25..27 are read-only status; 7 is
 browse-only (peer list); 8..22 and 24 are editable settings. The mode cell
 on the right of row 0 is the same on every item. Items 25 and 26 also take
 over row 1 while they are selected. Item 26 is skipped while browsing until
@@ -255,6 +255,7 @@ a WIFILT Raspberry Pi has been heard from.
 | 24 | PTT output    | `PTTout on` / `PTTout off` | yes (not persisted) | on ↔ off             | PTT outputs enabled; always on after reboot. |
 | 25 | Remote key    | `IPkey CONN` / `IPkey DISC` / `IPkey off` | no | —                      | Remote CW key server link: `CONN` = a Paddle2IP session is sending (packet < 1 s ago, valid nonce), `DISC` = no client, `off` = `RkeyEnable=0` or no `RkeyKey`. While selected, **row 1** shows the elements actually played on CW1/CW2, newest on the right: `.` / `-` by mark length at the sender's WPM, space = letter gap, ` / ` = word gap, `*` = mark cut by an abort (link loss, interlock, …). Example: `-.-. --.- / -.-`. The keyer TX echo is paused on row 1 meanwhile. See [doc/remote-cw-key.md](doc/remote-cw-key.md). |
 | 26 | RPI           | `▂-62 Domov 🔒` / `RPI wait` | no | —                                 | State of the Raspberry Pi running WIFILT + local-trx with this OI3 (TrxNet `/wl-host`). Uses **both rows** — see [RPI status](#rpi-status). |
+| 27 | Net-ID        | `Net-ID 02` / `Net-ID off` / `no net` | no | — (from cfg)            | TrxNet identity in hex (`NET_ID` in `oi3.cfg`). `off` = `NET_ID=00`, TrxNet disabled. `no net` on boards without the network stack. |
 
 ### RPI status
 
