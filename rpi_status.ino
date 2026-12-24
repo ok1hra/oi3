@@ -12,7 +12,8 @@
 //   5 reserved  6..9 IPv4 a.b.c.d  10 SSID length (<=32)  11.. SSID
 // Nothing is stored in EEPROM; after an OI3 reset the item waits for the next
 // packet. The item is skipped while browsing until the first packet that says
-// local-trx is present has arrived.
+// local-trx is present has arrived; pinned before a reset, it comes back with
+// that packet and item 0 is shown until then (lcdRpiRestore).
 //
 // Row 0 (12-char value):  G-62 Domov L   G = signal bars / AP mast / '?' stale
 //                                        -62 = dBm, "AP " or "ETH"

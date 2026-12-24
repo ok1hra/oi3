@@ -64,7 +64,9 @@ Power-up sequence on the 16×2 LCD:
    defaults; nothing is broken.
 3. If an Ethernet module is fitted: `Net-ID: NN` / `Eth: waiting…`, then
    either the assigned `IP address:` for ~1 s, or `Eth: no link` /
-   `DHCP fail`.
+   `DHCP fail`. With an address, `Net-ID check...` for 1.5 s: if another OI3
+   on the network already uses this `NET_ID`, the unit stops at
+   `Net-ID NN in use` / `Change oi3.cfg` (see [TrxNet](#trxnet-peer-to-peer-lan)).
 4. Runtime view appears on row 0. Whatever menu item was active when you
    last powered off is restored (persisted in EEPROM). Row 1 is reserved
    for keyer TX text and transient WPM notifications.
@@ -224,7 +226,10 @@ AFSK from the PC, etc.) without ever lying about the rig's real state.
 browse-only (peer list); 8..22 and 24 are editable settings. The mode cell
 on the right of row 0 is the same on every item. Items 25 and 26 also take
 over row 1 while they are selected. Item 26 is skipped while browsing until
-a WIFILT Raspberry Pi has been heard from.
+a WIFILT Raspberry Pi with local-trx has been heard from. If it was pinned
+before a reset, item 0 is shown until then and the display returns to item 26
+by itself, unless you open the menu first. A Pi that goes silent later keeps
+the item, showing `RPI OFFLINE`.
 
 | #  | Name          | Example display      | Editable | Range / values                  | Purpose |
 |----|---------------|----------------------|----------|---------------------------------|---------|
@@ -728,6 +733,18 @@ remote stations are talking to you.
 `Peers off`. TrxNet also requires Ethernet — it stays in waiting state
 until link is up and re-attempts `begin()` on link-up, so plugging the
 cable after boot works without a reset.
+
+**Duplicate Net-ID:** two OI3s with one `NET_ID` share the TrxNet name and the
+MAC address, so neither would work reliably. The one that comes second refuses
+to run: three low beeps, `Net-ID NN in use` / `Change oi3.cfg` on the LCD, no
+network, PTT and keying outputs idle, no response to buttons or paddle. Set a
+free `NET_ID` in `oi3.cfg` and reset. The unit already running carries on. The
+check takes 1.5 s at boot. It goes on for 35 s after TrxNet starts, because a
+unit with older firmware is heard only by its 30 s announce, and because the
+cable may be plugged in after boot; a stop in that period waits for a running
+transmission to end. Without a link or an address, or with `NET_ID=00`, there
+is no check. Requires the TrxNet library ≥ 1.10, in both units for the 1.5 s
+detection.
 
 **Priority peers:** the peer table holds a limited number of stations
 (8 on this board). When it fills, TrxNet evicts the *stalest* peer to

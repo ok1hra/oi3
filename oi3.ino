@@ -918,6 +918,7 @@ void lptune_publish(uint8_t st);   // /lptune: 0 idle, 1 carrier, 2 refused, 3 a
 EthernetUDP trxUdp;
 TrxNet      net(trxUdp);
 char        trxDeviceName[TRXNET_MAX_DEVICE_NAME];
+unsigned long trxNetStartMs = 0;      // net.begin(), for the duplicate Net-ID check
 // Pointer array handed to net.setPriorityPrefixes(); net keeps this pointer, so
 // the array (and the prioPrefix[] it points into) must live for net's lifetime.
 const char* prioPtr[PRIO_MAX_COUNT];
@@ -1060,6 +1061,7 @@ void trxnet_loop() {
       net.setPriorityPrefixes(prioCount ? prioPtr : nullptr, prioCount);
 #endif
       trxNetStarted = true;
+      trxNetStartMs = millis();
       Serial.print(F("TrxNet begin: "));
       Serial.println(trxDeviceName);
     }
@@ -2416,6 +2418,7 @@ enum LcdState : uint8_t { LCD_PINNED = 0, LCD_BROWSING = 1, LCD_EDITING = 2 };
 
 static LcdState      lcdState        = LCD_PINNED;
 static uint8_t       lcdMenuIdx      = 0;
+static bool          lcdRpiRestore   = false;   // RPI item is pinned in EEPROM, no Pi heard yet
 static char          lcdLastValue[LCD_VALUE_WIDTH + 1] = {0};
 static char          lcdLastMode[LCD_MODE_WIDTH + 1]   = {0};
 static char          lcdLastSep      = 0;
@@ -2731,7 +2734,10 @@ void lcd_runtime_init() {
 
   uint8_t saved = EEPROM.read(LCD_EEPROM_IDX_ADDR);
   if (saved >= LCD_MENU_ITEM_COUNT) saved = 0;
-  lcdMenuIdx = saved;
+  // Pinned on the RPI item but no Pi heard: show My call instead of waiting for
+  // one that may not exist. EEPROM keeps the pin; lcd_loop() returns to it.
+  lcdRpiRestore = (saved == LCD_RPI_ITEM && !rpiSeen);
+  lcdMenuIdx = lcdRpiRestore ? 0 : saved;
   lcdState   = LCD_PINNED;
 
   lcd.clear();
@@ -3130,6 +3136,11 @@ void lcd_loop() {
     lcd_pin_menu();
   }
 
+  if (lcdRpiRestore) {
+    if (lcdState != LCD_PINNED) lcdRpiRestore = false;   // the operator is choosing another item
+    else if (rpiSeen) { lcdRpiRestore = false; lcdMenuIdx = LCD_RPI_ITEM; }
+  }
+
   lcd_rkey_row1();
   lcd_rpi_row1();
   lcd_render(false);
@@ -3147,8 +3158,71 @@ void setup() {
   ptt_setup();
   keyer_setup();
   rkey_setup();
+  netid_check_setup();   // after ptt/keyer setup: does not return on a duplicate, outputs must be idle
   lcd_runtime_init();
 }
+
+// ===================== NET-ID CHECK =====================
+// Two units with one NET_ID share the TrxNet name and the MAC (and so usually
+// the DHCP address): neither works reliably. The one that comes second refuses
+// to run: warning on the LCD, off the network, outputs idle, until a reset.
+// Boot: begin() probes, a running twin on TrxNet >= 1.10 answers at once.
+// Later: a twin with older firmware is heard only by its 30 s announce, and
+// TrxNet may start long after boot (cable plugged in late), so loop() keeps
+// checking for NETID_WATCH_MS after the start. Past that this unit is the
+// established one and the newcomer has to yield.
+#ifdef FEATURE_NET
+const unsigned long NETID_BOOT_CHECK_MS = 1500;
+const unsigned long NETID_WATCH_MS      = TRXNET_ANNOUNCE_MS + 5000UL;
+
+static void netid_halt() {
+  trxNetStarted = false;
+  trxUdp.stop();
+  Ethernet.setLocalIP(IPAddress(0, 0, 0, 0));   // stop answering ARP/ping for the twin
+  Serial.print(F("HALT: Net-ID already on the network: "));
+  Serial.println(trxDeviceName);
+  char row[17];
+  snprintf(row, sizeof(row), "Net-ID %02X in use", NET_ID);
+  lcd.clear();
+  lcd.setCursor(0, 0);
+  lcd.print(row);
+  lcd.setCursor(0, 1);
+  lcd.print(F("Change oi3.cfg"));
+  pinMode(TONE, OUTPUT);
+  for (uint8_t i = 0; i < 3; i++) { tone(TONE, 200, 200); delay(400); }
+  for (;;) {}
+}
+
+void netid_check_setup() {
+  if (NET_ID == 0x00 || !EthLinkStatus || !ethernet_has_ip()) return;
+  lcd.clear();
+  lcd.print(F("Net-ID check..."));
+  trxnet_loop();                       // net.begin() -> first PROBE
+  bool reprobed = false;
+  while (trxNetStarted && millis() - trxNetStartMs < NETID_BOOT_CHECK_MS) {
+    trxnet_loop();
+    if (net.nameTaken()) netid_halt();
+    if (!reprobed && millis() - trxNetStartMs >= NETID_BOOT_CHECK_MS / 2) {
+      reprobed = true;                 // UDP: the first one may have been lost
+      net.probe();
+    }
+  }
+}
+
+void netid_check_loop() {
+  if (!trxNetStarted || !net.nameTaken()) return;
+  static bool settled = false;
+  if (settled) return;
+  static bool halting = false;
+  if (!halting && millis() - trxNetStartMs > NETID_WATCH_MS) { settled = true; return; }
+  halting = true;                      // decided; wait for the end of a transmission
+  if (SequencerLevel == 0 && !PttActive && keyerState == KEYER_IDLE && !rkey_busy()) netid_halt();
+}
+#else
+void netid_check_setup() {}
+void netid_check_loop()  {}
+#endif
+// =================== END NET-ID CHECK ===================
 
 // ===================== NET PTT (/s-ptt) =====================
 // Starts, refuses and ends the /s-ptt lease declared in the TRXNET block. Lives
@@ -3194,6 +3268,7 @@ void netptt_service() {}
 void loop() {
   ethernet_loop();
   trxnet_loop();
+  netid_check_loop();
   netptt_service();
   rkey_loop();
   lptune_net_loop();
