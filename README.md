@@ -675,7 +675,7 @@ and discovers peers on the LAN.
 
 | Topic   | Payload                  | When sent                |
 |---------|--------------------------|--------------------------|
-| `/hz`   | `uint32_t` Hz            | On every CivFreq change  |
+| `/hz`   | `uint32_t` Hz            | On every CivFreq change; every second for the first 30 s after boot |
 | `/mode` | `uint8_t` CIV mode byte  | On every CivMode change  |
 | `/lptune` | `uint8_t` state        | Low-power TUNE state: `0` idle (restored), `1` carrier up, `2` refused, `3` aborted |
 | `/ptt`  | `uint8_t` `1` / `0`      | To the `/s-ptt` holder only: `1` keyed, `0` released or refused |
@@ -696,6 +696,10 @@ When a new peer joins, OI3 sends it a CON snapshot of its current
 `/hz`, `/mode` and `/lptune` — but only after CI-V is known (i.e. either the rig
 has answered at least once, or the local fallback has been set). The
 greeting queue is drained one peer per loop iteration to avoid bursts.
+
+For the first 30 s after boot OI3 also sends `/hz` once a second, changed or
+not. While the frequency is still unknown it asks the rig for it every second
+instead (CI-V `0x03`, Kenwood `IF;` when the line is quiet).
 
 **Low-power TUNE over TrxNet:** `/s-lptune 1` runs the same action as the
 MODE button while CI-V is live — CW mode, `TunePower` %, sequencer PTT up,

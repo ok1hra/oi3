@@ -877,12 +877,22 @@ void cat_send_setmode(uint8_t civmode) {
   if      (BAND_DECODER_IN == 1) civ_send_setmode(civmode);
   else if (BAND_DECODER_IN == 2) kw_send_setmode(civmode);
 }
+// Ask the rig for its frequency now; the answer comes back through the parser.
+void cat_request_freq() {
+  if (BAND_DECODER_IN == 1) {
+    civ_send_request(0x03);
+    civLastPollMs = millis();          // counts as the periodic poll
+  } else if (BAND_DECODER_IN == 2) {
+    kw_request_freq();
+  }
+}
 // =================== END RIG CAT DISPATCH ===================
 
 
 // ===================== TRXNET =====================
 // HW: shares Ethernet (W5100/W5500) with the ETHERNET section. UDP port 5683.
-// Publishes /hz, /mode on change. Subscribes /s-hz, /s-mode (commands from
+// Publishes /hz, /mode on change, and /hz every second for the first 30 s after
+// boot (trxnet_boot_hz_loop). Subscribes /s-hz, /s-mode (commands from
 // peers — translated to CI-V SET on the radio; the radio's echo path through
 // civ_state_machine() updates CivFreq/CivMode and re-publishes), /s-cw (keyer)
 // and /s-lptune (remote low-power TUNE, see LOW-POWER TUNE; state on /lptune).
@@ -1024,7 +1034,9 @@ void onPeerJoined(const TrxPeer* peer) {
 static void republishState(const char* peerName) {
   uint32_t f = CivFreq;
   uint8_t  m = CivMode;
-  net.publishTo(peerName, "/hz",   (uint8_t*)&f, sizeof(f), TRX_CON);
+  // CON slots full (several peers joined at once): better unconfirmed than not at all
+  if (!net.publishTo(peerName, "/hz", (uint8_t*)&f, sizeof(f), TRX_CON))
+    net.publishTo(peerName, "/hz", (uint8_t*)&f, sizeof(f), TRX_NON);
   net.publishTo(peerName, "/mode", &m,            sizeof(m), TRX_CON);
   // Also announces that this keyer takes /s-lptune: a peer that never hears
   // /lptune must not offer a remote tune it cannot get.
@@ -1085,7 +1097,27 @@ void trxnet_loop() {
     republishState(trxPendingGreet[trxPendingGreetCount]);
   }
 }
+
+// First BOOT_HZ_WINDOW_MS of loop(): /hz once a second even without a change, so
+// peers get the frequency soon after our reset. While it is unknown, the rig is
+// asked instead; its answer publishes /hz by itself (civ_publish_freq).
+const unsigned long BOOT_HZ_WINDOW_MS   = 30000;
+const unsigned long BOOT_HZ_INTERVAL_MS = 1000;
+
+void trxnet_boot_hz_loop() {
+  static bool          running = false, done = false;
+  static unsigned long startMs, lastMs;
+  if (done) return;
+  unsigned long now = millis();
+  if (!running) { running = true; startMs = lastMs = now; return; }
+  if (now - startMs > BOOT_HZ_WINDOW_MS) { done = true; return; }
+  if (!trxNetStarted || now - lastMs < BOOT_HZ_INTERVAL_MS) return;
+  lastMs = now;
+  if (CivValid && CivFreq != 0) civ_publish_freq();
+  else                          cat_request_freq();
+}
 #else  // !FEATURE_NET — no TrxNet on this PCB (PCB_REV_3_141)
+void trxnet_boot_hz_loop() {}
 void trxnet_setup()     {}
 void trxnet_loop()      {}
 void civ_publish_freq() {}
@@ -3273,6 +3305,7 @@ void loop() {
   rkey_loop();
   lptune_net_loop();
   cat_loop();
+  trxnet_boot_hz_loop();
   ptt_loop();
   keyer_loop();
   lcd_loop();

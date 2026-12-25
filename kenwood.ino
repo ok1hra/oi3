@@ -8,6 +8,8 @@
 // module is primarily a passive sniffer:
 //   - every IF / FA / FB / MD / FR answer on the line updates the rig state,
 //     whoever asked for it (logger poll, AI auto-information, our own request)
+//   - (first 30 s after boot with TrxNet up and the frequency unknown: "IF;"
+//     every second, on a quiet line only - trxnet_boot_hz_loop())
 //   - only when no freq/mode data came for KW_INFO_IDLE_MS AND the line has
 //     been quiet for KW_QUIET_GAP_MS (not in the middle of a logger
 //     transaction) does OI3 send "IF;" itself, at most once per KW_INFO_IDLE_MS
@@ -197,6 +199,14 @@ void kw_loop() {
     CivValid = false;
     if (serialDebug) Serial.println(F("[CAT watchdog: no data]"));
   }
+}
+
+// "IF;" ahead of the KW_INFO_IDLE_MS schedule; skipped while the line is busy
+// (a logger transaction, whose answer we would hear anyway).
+void kw_request_freq() {
+  if ((millis() - kwLastRxMs) < KW_QUIET_GAP_MS) return;
+  kw_send("IF;");
+  kwLastReqMs = millis();
 }
 
 // Kenwood does not acknowledge a set - the trailing "IF;" makes the rig
