@@ -56,7 +56,7 @@ static void packet(uint8_t state, uint8_t flags, int8_t rssi, uint8_t pct,
   memcpy(buf + 6, ip, 4);
   buf[10] = (uint8_t)n;
   memcpy(buf + 11, ssid, n);
-  onWlHost("705.01", buf, 11 + n);
+  onWlHost("WIF.01", buf, 11 + n);
 }
 
 static char r0[13], r1[17];

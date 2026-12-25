@@ -224,11 +224,11 @@ uint16_t      TuneSettleMs        = 80;    // prodleva po set mód+výkon, než 
 uint16_t      TuneReadTimeoutMs   = 300;   // timeout jednoho pokusu o čtení výkonu
 uint16_t      TuneKeepaliveMs     = 2500;  // TUNE ze sítě (/s-lptune): bez keepalive déle → nosná dolů
 // TrxNet priority peer prefixes — protected from eviction when the peer table
-// fills. Prefix-matched from the start of the device name (705.01/ANT.01/ROT.1).
+// fills. Prefix-matched from the start of the device name (WIF.01/ANT.01/ROT.1).
 // Caller-owned storage: must outlive net (globals). Default mirrors oi3.cfg.
 #define PRIO_MAX_COUNT 6
 #define PRIO_MAX_LEN   8            // 7 chars + null
-char          prioPrefix[PRIO_MAX_COUNT][PRIO_MAX_LEN] = { "705", "ANT", "ROT" };
+char          prioPrefix[PRIO_MAX_COUNT][PRIO_MAX_LEN] = { "WIF", "ANT", "ROT" };
 uint8_t       prioCount = 3;
 
 static unsigned char hexToDecBy4bit(unsigned char hex) {
@@ -2543,7 +2543,7 @@ static void lcd_format_value(uint8_t idx, char* out, uint8_t state) {
         if (state == LCD_EDITING) {
           const TrxPeer* peer = net.peer(lcdPeerBrowseIdx);
           if (peer) {
-            // Priority peers show '*' instead of '.' in the name (705*01) so the
+            // Priority peers show '*' instead of '.' in the name (WIF*01) so the
             // protected devices stand out while browsing the peer list.
             char pn[8];
             snprintf(pn, sizeof(pn), "%.7s", peer->name);

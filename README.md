@@ -240,7 +240,7 @@ the item, showing `RPI OFFLINE`.
 | 4  | Baud (CAT)    | `baud 9600`          | no       | — (from cfg)                    | Serial2 baudrate used for CI-V. |
 | 5  | CI-V addr     | `CI-V 0x98` / `KENWOOD` | no    | — (from cfg)                    | Configured radio address (0x98=IC-7610, 0x56=IC-746); `KENWOOD` with `BAND_DECODER_IN=2`. |
 | 6  | Frequency     | `14.074.0 kHz`       | no       | — / `---.---.- kHz`             | Live rig frequency, 100 Hz resolution. Placeholder while `!CivValid`. |
-| 7  | Peers         | `Peers 2` / `Peers off` | browse | EDITING = walk peer list       | Number of remote TrxNet peers, EDITING cycles through them showing `name .lastIP`. Priority peers (on `PriorityPrefixes`) show `*` instead of the `.` in the name (`705*01`). `off` = NET_ID=0 / no Eth. |
+| 7  | Peers         | `Peers 2` / `Peers off` | browse | EDITING = walk peer list       | Number of remote TrxNet peers, EDITING cycles through them showing `name .lastIP`. Priority peers (on `PriorityPrefixes`) show `*` instead of the `.` in the name (`WIF*01`). `off` = NET_ID=0 / no Eth. |
 | 8  | Interlock     | `Inter 1`            | yes (not persisted) | 0 ↔ 1                | `1` = D2 is PA safety interlock; `0` = D2 is external PTT-in. See [PTT, sequencer and interlock](#ptt-sequencer-and-interlock). |
 | 9  | SEQ lead      | `SeqH 0ms`           | yes (not persisted) | 0..9990 ms step 10   | Delay from SEQUENCER HIGH to PTTPA HIGH. |
 | 10 | PA lead       | `PAH 10ms`           | yes (not persisted) | 0..9990 ms step 10   | Delay from PTTPA HIGH to PTT1/2/3 HIGH. |
@@ -749,13 +749,13 @@ detection.
 **Priority peers:** the peer table holds a limited number of stations
 (8 on this board). When it fills, TrxNet evicts the *stalest* peer to
 make room for a newcomer. `PriorityPrefixes` in `oi3.cfg` (default
-`705 ANT ROT`) protects the stations that matter: any peer whose name
-starts with one of the listed prefixes (`705.01`, `ANT.01`, `ROT.1`, …)
+`WIF ANT ROT`) protects the stations that matter: any peer whose name
+starts with one of the listed prefixes (`WIF.01`, `ANT.01`, `ROT.1`, …)
 is never evicted for a non-priority newcomer. The list is a
 space-separated set of up to 6 prefixes (7 chars each); an empty value
 turns the protection off. Requires the TrxNet library ≥ 1.04. While
 browsing the peer list (menu item 7 EDITING), priority peers are shown
-with a `*` in place of the `.` in their name (`705*01`).
+with a `*` in place of the `.` in their name (`WIF*01`).
 
 All nodes must share the same **UDP port** (`UdpPort`, default `5683`) to
 see each other. Setting a different port on a group of nodes creates a
@@ -832,7 +832,7 @@ Configuration keys (from `readSDSettings()`):
 | `KeyerSidetoneHz`     | `600`       | 0 or 300..1200          | 0 = sidetone off. |
 | `KeyerRttyBaud`       | `45`        | 45 / 50 / 75 / 100      | 45 is clocked at 45.45 Bd. |
 | `KeyerFskReverse`     | `0`         | 0 / 1                   | 1 = invert MARK/SPACE polarity. |
-| `PriorityPrefixes`    | `705 ANT ROT` | space-sep list        | TrxNet peers kept when the peer table fills. Prefix-matched from the start of the device name (`705.01`/`ANT.01`/`ROT.1`); max 6 prefixes × 7 chars; empty = feature off. Requires TrxNet ≥ 1.04. |
+| `PriorityPrefixes`    | `WIF ANT ROT` | space-sep list        | TrxNet peers kept when the peer table fills. Prefix-matched from the start of the device name (`WIF.01`/`ANT.01`/`ROT.1`); max 6 prefixes × 7 chars; empty = feature off. Requires TrxNet ≥ 1.04. |
 
 Cfg syntax — one key per line, both sides bracketed, free comment after
 the closing bracket:
